@@ -72,8 +72,8 @@ fun AnalyticsTab(transactions: List<Transaction>, currency: String) {
         return
     }
 
-    val expenses = filteredTransactions.filter { it.type == TransactionType.CASH_OUT }
-    val incomes = filteredTransactions.filter { it.type == TransactionType.CASH_IN }
+    val expenses = filteredTransactions.filter { it.transactionType == TransactionType.CASH_OUT }
+    val incomes = filteredTransactions.filter { it.transactionType == TransactionType.CASH_IN }
     
     val totalExpense = expenses.sumOf { it.amount }
     val totalIncome = incomes.sumOf { it.amount }

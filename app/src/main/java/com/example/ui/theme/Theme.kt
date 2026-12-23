@@ -55,28 +55,36 @@ private val DarkColorScheme = darkColorScheme(
 
 @Composable
 fun MyApplicationTheme(
-  darkTheme: Boolean = false,
+  darkTheme: Boolean = isSystemInDarkTheme(),
   dynamicColor: Boolean = false,
   content: @Composable () -> Unit,
 ) {
-  val infiniteTransition = rememberInfiniteTransition(label = "bg_anim")
-  val animatedColor by infiniteTransition.animateColor(
-    initialValue = Color(0xFFF8FAFC),
-    targetValue = Color(0xFFE2E8F0),
-    animationSpec = infiniteRepeatable(
-      animation = tween(durationMillis = 5000, easing = androidx.compose.animation.core.LinearEasing),
-      repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
-    ),
-    label = "bgColor"
-  )
-
-  val customLightColorScheme = LightColorScheme.copy(
-    background = animatedColor,
-    surface = WhiteSurface
-  )
+  val context = LocalContext.current
+  val colorScheme = when {
+    dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+      if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    }
+    darkTheme -> DarkColorScheme
+    else -> {
+      val infiniteTransition = rememberInfiniteTransition(label = "bg_anim")
+      val animatedColor by infiniteTransition.animateColor(
+        initialValue = Color(0xFFF8FAFC),
+        targetValue = Color(0xFFE2E8F0),
+        animationSpec = infiniteRepeatable(
+          animation = tween(durationMillis = 5000, easing = androidx.compose.animation.core.LinearEasing),
+          repeatMode = RepeatMode.Reverse
+        ),
+        label = "bgColor"
+      )
+      LightColorScheme.copy(
+        background = animatedColor,
+        surface = WhiteSurface
+      )
+    }
+  }
 
   MaterialTheme(
-    colorScheme = customLightColorScheme,
+    colorScheme = colorScheme,
     typography = Typography,
     content = content
   )

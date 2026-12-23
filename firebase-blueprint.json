@@ -1,0 +1,184 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Account profile and preferences synced to the connected Google account.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the owner path parameter."
+        },
+        "email": {
+          "type": "string",
+          "description": "Connected Google account email address (PII, owner-only)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Connected Google account display name."
+        },
+        "sources": {
+          "type": "array",
+          "description": "Custom transaction origin categories (max 50 entries)."
+        },
+        "autoSync": {
+          "type": "boolean",
+          "description": "Preference for automatic cloud synchronization indicator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "createdAt", "updatedAt"]
+    },
+    "Person": {
+      "title": "Person",
+      "description": "A person associated with cash folders.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the person (1..100 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "A cash tracking folder belonging to a person.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Folder name (1..200 characters)."
+        },
+        "personId": {
+          "type": "string",
+          "description": "Associated person document ID (empty string allowed for general backup folders)."
+        },
+        "startDateMillis": {
+          "type": "integer",
+          "description": "Folder start timestamp in epoch milliseconds."
+        },
+        "endDateMillis": {
+          "type": "integer",
+          "description": "Folder end timestamp in epoch milliseconds."
+        },
+        "settled": {
+          "type": "boolean",
+          "description": "Whether the folder is closed/settled (soldé)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "personId", "startDateMillis", "endDateMillis", "settled", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A Cash IN or Cash OUT transaction inside a folder.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Parent folder document ID."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["CASH_IN", "CASH_OUT"],
+          "description": "Transaction direction."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Non-negative transaction amount."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["TND", "DZD", "EUR", "USD"],
+          "description": "Currency code."
+        },
+        "source": {
+          "type": "string",
+          "description": "Origin category (0..150 characters)."
+        },
+        "missionObject": {
+          "type": "string",
+          "description": "Description or mission object (0..500 characters)."
+        },
+        "dateMillis": {
+          "type": "integer",
+          "description": "Transaction date in epoch milliseconds."
+        },
+        "photoUris": {
+          "type": "string",
+          "description": "Optional local attachment URI string (0..1000 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "folderId", "type", "amount", "currency", "source", "missionObject", "dateMillis", "photoUris", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and synced app preferences (sources, autoSync)."
+    },
+    "/users/{userId}/persons/{personId}": {
+      "schema": { "$ref": "#/entities/Person" },
+      "description": "Per-user list of people."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "Per-user cash folders."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Per-user cash transactions."
+    }
+  }
+}

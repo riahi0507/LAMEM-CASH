@@ -1,59 +1,102 @@
 package com.example.ui.dashboard
 
 import android.content.Intent
-import androidx.compose.animation.animateColor
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
-import androidx.compose.ui.layout.ContentScale
+import com.example.R
 import com.example.data.model.Folder
 import com.example.data.model.Transaction
-import com.example.ui.theme.ActionEmeraldGreen
-import com.example.ui.theme.ActionCoralRed
 import com.example.data.model.TransactionType
-import java.text.NumberFormat
+import com.example.ui.theme.ActionCoralRed
+import com.example.ui.theme.ActionEmeraldGreen
+import kotlinx.coroutines.launch
+import java.text.DecimalFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,14 +106,24 @@ import java.util.Locale
 fun DashboardScreen(
     viewModel: CashViewModel,
     onAddTransactionClick: () -> Unit,
-    onEditTransactionClick: (Int) -> Unit = {},
-    onChangePersonClick: () -> Unit = {}
+    onEditTransactionClick: (String) -> Unit = {},
+    onChangePersonClick: () -> Unit = {},
+    onSignOutClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    val syncError by viewModel.syncError.collectAsStateWithLifecycle()
+    LaunchedEffect(syncError) {
+        syncError?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearSyncError()
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
             coroutineScope.launch {
@@ -79,38 +132,45 @@ fun DashboardScreen(
                     context.contentResolver.openOutputStream(uri)?.use {
                         it.write(json.toByteArray())
                     }
-                    android.widget.Toast.makeText(context, "Sauvegarde exportée avec succès !", android.widget.Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Sauvegarde exportée avec succès !", Toast.LENGTH_LONG).show()
                 } catch (e: Exception) {
                     e.printStackTrace()
-                    android.widget.Toast.makeText(context, "Erreur lors de l'exportation", android.widget.Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Erreur lors de l'exportation", Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
 
-    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             try {
                 context.contentResolver.openInputStream(uri)?.use { inputStream ->
                     val json = inputStream.bufferedReader().use { it.readText() }
-                    viewModel.importDataJson(json)
+                    viewModel.importDataJson(json) { success ->
+                        if (success) {
+                            Toast.makeText(
+                                context,
+                                "Sauvegarde restaurée et synchronisée dans votre compte !",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
                 }
-                android.widget.Toast.makeText(context, "Sauvegarde restaurée avec succès (transactions, dossiers et informations) !", android.widget.Toast.LENGTH_LONG).show()
             } catch (e: Exception) {
                 e.printStackTrace()
-                android.widget.Toast.makeText(context, "Erreur lors de l'importation du fichier JSON", android.widget.Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Erreur lors de l'importation du fichier JSON", Toast.LENGTH_LONG).show()
             }
         }
     }
+
     val balance by viewModel.balance.collectAsStateWithLifecycle()
     val cashIn by viewModel.totalCashIn.collectAsStateWithLifecycle()
     val cashOut by viewModel.totalCashOut.collectAsStateWithLifecycle()
     val transactions by viewModel.transactions.collectAsStateWithLifecycle()
     val allTransactions by viewModel.allTransactions.collectAsStateWithLifecycle()
-    val cacheFolders by viewModel.folders.collectAsStateWithLifecycle()
-    val folders = cacheFolders // This receives filtered folders based on Person
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
     val selectedFolderId by viewModel.selectedFolderId.collectAsStateWithLifecycle()
     val persons by viewModel.persons.collectAsStateWithLifecycle()
     val selectedPersonId by viewModel.selectedPersonId.collectAsStateWithLifecycle()
@@ -118,8 +178,11 @@ fun DashboardScreen(
     val activePerson = persons.find { it.id == selectedPersonId }
 
     var currentTab by remember { mutableIntStateOf(0) }
-
     var showAddFolderDialog by remember { mutableStateOf(false) }
+    var showEditFolderDialog by remember { mutableStateOf<Folder?>(null) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    var showPdfConverterDialog by remember { mutableStateOf(false) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
 
     val brush = Brush.linearGradient(
         listOf(
@@ -128,8 +191,54 @@ fun DashboardScreen(
         )
     )
 
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            title = { Text(stringResource(R.string.account_sign_out_confirm_title)) },
+            text = { Text(stringResource(R.string.account_sign_out_confirm_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSignOutDialog = false
+                        onSignOutClick()
+                    },
+                    modifier = Modifier.testTag("dashboard_confirm_sign_out_button")
+                ) {
+                    Text(stringResource(R.string.account_sign_out), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showPdfConverterDialog) {
+        AlertDialog(
+            onDismissRequest = { showPdfConverterDialog = false },
+            title = { Text("Scanner / Convertir un bilan PDF") },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .height(350.dp)
+                        .fillMaxWidth()
+                ) {
+                    PdfConverterTab(viewModel)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPdfConverterDialog = false }) {
+                    Text("Fermer")
+                }
+            }
+        )
+    }
+
     if (showAddFolderDialog) {
         var folderName by remember { mutableStateOf("") }
+        var nameManuallyEdited by remember { mutableStateOf(false) }
         var isSettled by remember { mutableStateOf(false) }
         val startDatePickerState = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
         val endDatePickerState = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
@@ -138,8 +247,10 @@ fun DashboardScreen(
 
         val endMillis = endDatePickerState.selectedDateMillis ?: System.currentTimeMillis()
         LaunchedEffect(endMillis) {
-            val endDateStr = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.FRANCE).format(java.util.Date(endMillis))
-            folderName = "Dossier $endDateStr"
+            if (!nameManuallyEdited) {
+                val endDateStr = SimpleDateFormat("dd/MM/yyyy", Locale.FRANCE).format(Date(endMillis))
+                folderName = "Dossier $endDateStr"
+            }
         }
 
         if (showStartDatePicker) {
@@ -163,7 +274,10 @@ fun DashboardScreen(
                 Column {
                     OutlinedTextField(
                         value = folderName,
-                        onValueChange = { folderName = it },
+                        onValueChange = {
+                            folderName = it
+                            nameManuallyEdited = true
+                        },
                         label = { Text("Nom du dossier") },
                         singleLine = true
                     )
@@ -176,7 +290,10 @@ fun DashboardScreen(
                         Text("Fin: ${formatDate(endDatePickerState.selectedDateMillis ?: System.currentTimeMillis()).split(" - ")[0]}")
                     }
                     Spacer(modifier = Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { isSettled = !isSettled }) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { isSettled = !isSettled }
+                    ) {
                         Checkbox(checked = isSettled, onCheckedChange = { isSettled = it })
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Clôturer / Solder le dossier")
@@ -190,10 +307,10 @@ fun DashboardScreen(
                             viewModel.addFolder(
                                 Folder(
                                     name = folderName.trim(),
-                                    personId = selectedPersonId ?: 0,
+                                    personId = selectedPersonId.orEmpty(),
                                     startDateMillis = startDatePickerState.selectedDateMillis ?: System.currentTimeMillis(),
                                     endDateMillis = endDatePickerState.selectedDateMillis ?: System.currentTimeMillis(),
-                                    isSettled = isSettled
+                                    settled = isSettled
                                 )
                             )
                             showAddFolderDialog = false
@@ -206,9 +323,6 @@ fun DashboardScreen(
             }
         )
     }
-
-    var showEditFolderDialog by remember { mutableStateOf<Folder?>(null) }
-    var showSettingsDialog by remember { mutableStateOf(false) }
 
     if (showSettingsDialog) {
         val sources by viewModel.sources.collectAsStateWithLifecycle()
@@ -226,17 +340,33 @@ fun DashboardScreen(
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
-                        IconButton(onClick = { viewModel.addSource(newSource); newSource = "" }) {
+                        IconButton(onClick = {
+                            if (newSource.isNotBlank()) {
+                                viewModel.addSource(newSource)
+                                newSource = ""
+                            }
+                        }) {
                             Icon(Icons.Default.Add, contentDescription = "Ajouter")
                         }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                     LazyColumn(modifier = Modifier.heightIn(max = 200.dp)) {
                         items(sources, key = { it }) { src ->
-                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(src)
-                                IconButton(onClick = { viewModel.removeSource(src) }, modifier = Modifier.size(24.dp)) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Supprimer", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                                IconButton(onClick = { viewModel.removeSource(src) }) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = "Supprimer",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
                         }
@@ -249,20 +379,14 @@ fun DashboardScreen(
         )
     }
 
-    if (showEditFolderDialog != null) {
-        val folder = showEditFolderDialog!!
-        var folderName by remember(folder) { mutableStateOf(folder.name) }
-        var isSettled by remember(folder) { mutableStateOf(folder.isSettled) }
-        val startDatePickerState = rememberDatePickerState(initialSelectedDateMillis = folder.startDateMillis)
-        val endDatePickerState = rememberDatePickerState(initialSelectedDateMillis = folder.endDateMillis)
+    val editingFolder = showEditFolderDialog
+    if (editingFolder != null) {
+        var folderName by remember(editingFolder) { mutableStateOf(editingFolder.name) }
+        var isSettled by remember(editingFolder) { mutableStateOf(editingFolder.settled) }
+        val startDatePickerState = rememberDatePickerState(initialSelectedDateMillis = editingFolder.startDateMillis)
+        val endDatePickerState = rememberDatePickerState(initialSelectedDateMillis = editingFolder.endDateMillis)
         var showStartDatePicker by remember { mutableStateOf(false) }
         var showEndDatePicker by remember { mutableStateOf(false) }
-
-        val endMillis = endDatePickerState.selectedDateMillis ?: folder.endDateMillis
-        LaunchedEffect(endMillis) {
-            val endDateStr = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.FRANCE).format(java.util.Date(endMillis))
-            folderName = "Dossier $endDateStr"
-        }
 
         if (showStartDatePicker) {
             DatePickerDialog(
@@ -291,14 +415,17 @@ fun DashboardScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedButton(onClick = { showStartDatePicker = true }) {
-                        Text("Début: ${formatDate(startDatePickerState.selectedDateMillis ?: folder.startDateMillis).split(" - ")[0]}")
+                        Text("Début: ${formatDate(startDatePickerState.selectedDateMillis ?: editingFolder.startDateMillis).split(" - ")[0]}")
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(onClick = { showEndDatePicker = true }) {
-                        Text("Fin: ${formatDate(endDatePickerState.selectedDateMillis ?: folder.endDateMillis).split(" - ")[0]}")
+                        Text("Fin: ${formatDate(endDatePickerState.selectedDateMillis ?: editingFolder.endDateMillis).split(" - ")[0]}")
                     }
                     Spacer(modifier = Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { isSettled = !isSettled }) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { isSettled = !isSettled }
+                    ) {
                         Checkbox(checked = isSettled, onCheckedChange = { isSettled = it })
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Clôturer / Solder le dossier")
@@ -310,11 +437,11 @@ fun DashboardScreen(
                     onClick = {
                         if (folderName.isNotBlank()) {
                             viewModel.updateFolder(
-                                folder.copy(
+                                editingFolder.copy(
                                     name = folderName.trim(),
-                                    startDateMillis = startDatePickerState.selectedDateMillis ?: folder.startDateMillis,
-                                    endDateMillis = endDatePickerState.selectedDateMillis ?: folder.endDateMillis,
-                                    isSettled = isSettled
+                                    startDateMillis = startDatePickerState.selectedDateMillis ?: editingFolder.startDateMillis,
+                                    endDateMillis = endDatePickerState.selectedDateMillis ?: editingFolder.endDateMillis,
+                                    settled = isSettled
                                 )
                             )
                             showEditFolderDialog = null
@@ -329,7 +456,7 @@ fun DashboardScreen(
     }
 
     val activeFolder = folders.find { it.id == selectedFolderId }
-    
+
     var transactionToDelete by remember { mutableStateOf<Transaction?>(null) }
     if (transactionToDelete != null) {
         AlertDialog(
@@ -371,65 +498,102 @@ fun DashboardScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (currentTab != 3) {
-            TopAppBar(
-                title = { Text(if (activeFolder == null) "Dossiers: ${activePerson?.name ?: ""}" else activeFolder.name, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    if (activeFolder != null) {
-                        IconButton(onClick = { viewModel.selectFolder(null) }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = MaterialTheme.colorScheme.onPrimary)
-                        }
-                    } else {
-                        IconButton(onClick = { 
-                            viewModel.selectPerson(null)
-                            onChangePersonClick() 
-                        }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Changer Personne", tint = MaterialTheme.colorScheme.onPrimary)
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                actions = {
-                    if (activeFolder != null) {
-                        IconButton(onClick = { showEditFolderDialog = activeFolder }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Modifier Dossier", tint = MaterialTheme.colorScheme.onPrimary)
-                        }
-                        if (!activeFolder.isSettled) {
-                            IconButton(onClick = { folderToDelete = activeFolder }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Supprimer Dossier", tint = MaterialTheme.colorScheme.onPrimary)
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = if (activeFolder == null) "Dossiers: ${activePerson?.name ?: ""}" else activeFolder.name,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    },
+                    navigationIcon = {
+                        if (activeFolder != null) {
+                            IconButton(onClick = { viewModel.selectFolder(null) }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Retour",
+                                    tint = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
+                        } else {
+                            IconButton(onClick = {
+                                viewModel.selectPerson(null)
+                                onChangePersonClick()
+                            }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Changer Personne",
+                                    tint = MaterialTheme.colorScheme.onPrimary
+                                )
                             }
                         }
-                        IconButton(onClick = {
-                            if (transactions.isNotEmpty()) {
-                                try {
-                                    val pdfFile = PdfExporter.exportTransactionsToPdf(context, transactions, activeFolder, activePerson)
-                                    if (pdfFile != null) {
-                                        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", pdfFile)
-                                        val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                            type = "application/pdf"
-                                            putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        context.startActivity(android.content.Intent.createChooser(shareIntent, "Exporter vers Google Drive..."))
-                                    }
-                                } catch (e: Exception) {
-                                    android.widget.Toast.makeText(context, "Erreur d'export: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    actions = {
+                        if (activeFolder != null) {
+                            IconButton(onClick = { showEditFolderDialog = activeFolder }) {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = "Modifier Dossier",
+                                    tint = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
+                            if (!activeFolder.settled) {
+                                IconButton(onClick = { folderToDelete = activeFolder }) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = "Supprimer Dossier",
+                                        tint = MaterialTheme.colorScheme.onPrimary
+                                    )
                                 }
                             }
-                        }) {
-                            Icon(Icons.Default.PictureAsPdf, contentDescription = "Exporter PDF", tint = MaterialTheme.colorScheme.onPrimary)
-                        }
-                    } else {
-                        IconButton(onClick = { showAddFolderDialog = true }) {
-                            Icon(Icons.Default.CreateNewFolder, contentDescription = "Nouveau Dossier", tint = MaterialTheme.colorScheme.onPrimary)
+                            IconButton(onClick = {
+                                if (transactions.isNotEmpty()) {
+                                    try {
+                                        val pdfFile = PdfExporter.exportTransactionsToPdf(context, transactions, activeFolder)
+                                        if (pdfFile != null) {
+                                            val uri = FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.provider",
+                                                pdfFile
+                                            )
+                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "application/pdf"
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(
+                                                Intent.createChooser(shareIntent, "Exporter vers Google Drive...")
+                                            )
+                                        }
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "Erreur d'export: ${e.message}", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }) {
+                                Icon(
+                                    Icons.Default.PictureAsPdf,
+                                    contentDescription = "Exporter PDF",
+                                    tint = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
+                        } else {
+                            IconButton(onClick = { showAddFolderDialog = true }) {
+                                Icon(
+                                    Icons.Default.CreateNewFolder,
+                                    contentDescription = "Nouveau Dossier",
+                                    tint = MaterialTheme.colorScheme.onPrimary
+                                )
+                            }
                         }
                     }
-                }
-            )
+                )
             } else {
                 TopAppBar(
                     title = { Text("Paramètres", fontWeight = FontWeight.Bold) },
@@ -460,7 +624,6 @@ fun DashboardScreen(
                     icon = { Icon(Icons.Default.PieChart, contentDescription = "Analytics") },
                     label = { Text("Analytics") }
                 )
-
                 NavigationBarItem(
                     selected = currentTab == 3,
                     onClick = { currentTab = 3 },
@@ -470,29 +633,33 @@ fun DashboardScreen(
             }
         },
         floatingActionButton = {
-            if (activeFolder != null && !activeFolder.isSettled) {
+            if (activeFolder != null && !activeFolder.settled) {
                 FloatingActionButton(
                     onClick = onAddTransactionClick,
                     containerColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.testTag("add_transaction_fab")
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Transaction")
+                    Icon(Icons.Default.Add, contentDescription = "Ajouter une transaction")
                 }
-            } else if (activeFolder == null) {
+            } else if (activeFolder == null && currentTab == 0) {
                 FloatingActionButton(
                     onClick = { showAddFolderDialog = true },
                     containerColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.testTag("add_folder_fab")
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Folder")
+                    Icon(Icons.Default.Add, contentDescription = "Ajouter un dossier")
                 }
             }
         }
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().background(brush)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(brush)
+        ) {
             AsyncImage(
                 model = "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/1000_Algerian_dinar.jpg/640px-1000_Algerian_dinar.jpg",
-                contentDescription = "DZD Background",
+                contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
                 alpha = 0.15f
@@ -505,55 +672,70 @@ fun DashboardScreen(
                 when (currentTab) {
                     0 -> { // Dashboard / Home
                         if (activeFolder == null) {
-                            // Historique Global / Folders List
                             if (folders.isEmpty()) {
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Text("Aucun dossier créé.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             } else {
                                 LazyColumn(
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
                                     contentPadding = PaddingValues(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     items(folders, key = { it.id }) { folder ->
                                         val folderTransactions = allTransactions.filter { it.folderId == folder.id }
-                                        val fCashIn = folderTransactions.filter { it.type == TransactionType.CASH_IN }.sumOf { it.amount }
-                                        val fCashOut = folderTransactions.filter { it.type == TransactionType.CASH_OUT }.sumOf { it.amount }
+                                        val fCashIn = folderTransactions
+                                            .filter { it.transactionType == TransactionType.CASH_IN }
+                                            .sumOf { it.amount }
+                                        val fCashOut = folderTransactions
+                                            .filter { it.transactionType == TransactionType.CASH_OUT }
+                                            .sumOf { it.amount }
                                         val bal = fCashIn - fCashOut
-                                        val dev = folderTransactions.firstOrNull()?.currency?.symbol ?: "DZD"
-                                        
+                                        val dev = folderTransactions.firstOrNull()?.currencyType?.symbol ?: "DZD"
+
                                         Card(
-                                            modifier = Modifier.fillMaxWidth().clickable {
-                                                viewModel.selectFolder(folder.id)
-                                            },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { viewModel.selectFolder(folder.id) },
                                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                                         ) {
                                             Column(modifier = Modifier.padding(16.dp)) {
-                                                val formattedStartDate = formatDate(folder.startDateMillis).split(" - ")[0]
-                                                val formattedEndDate = formatDate(folder.endDateMillis).split(" - ")[0]
-                                                val folderStatus = if (folder.isSettled) "soldé" else "en cours"
-                                                val titleText = "${folder.name} ($formattedStartDate -- $formattedEndDate) - $folderStatus"
-                                                
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                                    Text(titleText, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                                }
+                                                val folderStatus = if (folder.settled) "soldé" else "en cours"
+                                                val titleText = "${folder.name} - $folderStatus"
+                                                Text(
+                                                    titleText,
+                                                    fontWeight = FontWeight.Bold,
+                                                    style = MaterialTheme.typography.titleMedium
+                                                )
                                                 Spacer(modifier = Modifier.height(4.dp))
-                                                Text("Solde: ${formatCurrency(bal)} $dev", style = MaterialTheme.typography.bodyLarge, color = if (bal >= 0) ActionEmeraldGreen else ActionCoralRed)
+                                                Text(
+                                                    "Solde: ${formatCurrency(bal)} $dev",
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    color = if (bal >= 0) ActionEmeraldGreen else ActionCoralRed
+                                                )
                                             }
                                         }
                                     }
                                 }
                             }
                         } else {
-                            val currencySymbol = transactions.firstOrNull()?.currency?.symbol ?: "DZD"
+                            val currencySymbol = transactions.firstOrNull()?.currencyType?.symbol ?: "DZD"
                             BalanceCard(balance = balance, cashIn = cashIn, cashOut = cashOut, currency = currencySymbol)
 
                             Spacer(modifier = Modifier.height(16.dp))
 
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -568,30 +750,38 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.height(8.dp))
 
                             if (transactions.isEmpty()) {
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Text("Aucune transaction.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             } else {
                                 LazyColumn(
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    items(transactions.take(5), key = { it.id }) { transaction ->
+                                    items(transactions.sortedByDescending { it.dateMillis }.take(5), key = { it.id }) { transaction ->
                                         TransactionItem(
                                             transaction = transaction,
-                                            onClick = { if (!activeFolder.isSettled) onEditTransactionClick(transaction.id) },
-                                            onDelete = { if (!activeFolder.isSettled) transactionToDelete = transaction }
+                                            onClick = { if (!activeFolder.settled) onEditTransactionClick(transaction.id) },
+                                            onDelete = { if (!activeFolder.settled) transactionToDelete = transaction }
                                         )
                                     }
                                 }
                             }
                         }
                     }
+
                     1 -> { // History
                         var searchQuery by remember { mutableStateOf("") }
                         var selectedTypeFilter by remember { mutableStateOf<TransactionType?>(null) }
-                        
+
                         Column(modifier = Modifier.fillMaxSize()) {
                             Text(
                                 text = "Historique Complet",
@@ -599,12 +789,14 @@ fun DashboardScreen(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(16.dp)
                             )
-                            
+
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
                                 label = { Text("Rechercher (titre, origine)") },
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
                                 singleLine = true,
                                 trailingIcon = {
                                     if (searchQuery.isNotEmpty()) {
@@ -614,9 +806,11 @@ fun DashboardScreen(
                                     }
                                 }
                             )
-                            
+
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 FilterChip(
@@ -636,25 +830,40 @@ fun DashboardScreen(
                                 )
                             }
 
-                            val historyTransactions = if (activeFolder != null) transactions else allTransactions.filter { it.folderId in folders.map { f -> f.id } }
-                            val filteredTransactions = historyTransactions.filter { 
-                                val matchesSearch = it.missionObject.contains(searchQuery, ignoreCase = true) || it.source.contains(searchQuery, ignoreCase = true)
-                                val matchesType = selectedTypeFilter == null || it.type == selectedTypeFilter
+                            val folderIds = folders.map { it.id }.toSet()
+                            val historyTransactions = if (activeFolder != null) {
+                                transactions
+                            } else {
+                                allTransactions.filter { it.folderId in folderIds }
+                            }
+                            val filteredTransactions = historyTransactions.filter {
+                                val matchesSearch = it.missionObject.contains(searchQuery, ignoreCase = true) ||
+                                    it.source.contains(searchQuery, ignoreCase = true)
+                                val matchesType = selectedTypeFilter == null || it.transactionType == selectedTypeFilter
                                 matchesSearch && matchesType
                             }.sortedByDescending { it.dateMillis }
 
                             if (filteredTransactions.isEmpty()) {
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Text("Aucune transaction trouvée.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             } else {
                                 LazyColumn(
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     items(filteredTransactions, key = { it.id }) { transaction ->
-                                        val isSettled = activeFolder?.isSettled ?: folders.find { it.id == transaction.folderId }?.isSettled ?: false
+                                        val isSettled = activeFolder?.settled
+                                            ?: folders.find { it.id == transaction.folderId }?.settled
+                                            ?: false
                                         TransactionItem(
                                             transaction = transaction,
                                             onClick = { if (!isSettled) onEditTransactionClick(transaction.id) },
@@ -665,9 +874,15 @@ fun DashboardScreen(
                             }
                         }
                     }
+
                     2 -> { // Analytics
-                        val historyTransactions = if (activeFolder != null) transactions else allTransactions.filter { it.folderId in folders.map { f -> f.id } }
-                        val currencySymbol = transactions.firstOrNull()?.currency?.symbol ?: "DZD"
+                        val folderIds = folders.map { it.id }.toSet()
+                        val historyTransactions = if (activeFolder != null) {
+                            transactions
+                        } else {
+                            allTransactions.filter { it.folderId in folderIds }
+                        }
+                        val currencySymbol = historyTransactions.firstOrNull()?.currencyType?.symbol ?: "DZD"
                         AnalyticsTab(transactions = historyTransactions, currency = currencySymbol)
                     }
 
@@ -675,25 +890,86 @@ fun DashboardScreen(
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
                             item {
                                 Spacer(modifier = Modifier.height(16.dp))
-                                Text("Général", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    stringResource(R.string.account_section_title),
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            viewModel.userEmail.ifBlank {
+                                                viewModel.userDisplayName.ifBlank { "Compte Google connecté" }
+                                            },
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    },
+                                    supportingContent = { Text(stringResource(R.string.account_synced_status)) },
+                                    leadingContent = {
+                                        Icon(
+                                            Icons.Default.CloudDone,
+                                            contentDescription = null,
+                                            tint = ActionEmeraldGreen
+                                        )
+                                    }
+                                )
+                                ListItem(
+                                    headlineContent = {
+                                        Text(
+                                            stringResource(R.string.account_sign_out),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    leadingContent = {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.Logout,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .clickable { showSignOutDialog = true }
+                                        .testTag("settings_sign_out_item")
+                                )
+
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    "Général",
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                                 ListItem(
                                     headlineContent = { Text("Gérer les Catégories (Origines)") },
                                     leadingContent = { Icon(Icons.Default.FormatListBulleted, contentDescription = null) },
                                     modifier = Modifier.clickable { showSettingsDialog = true }
                                 )
+                                if (selectedPersonId != null) {
+                                    ListItem(
+                                        headlineContent = { Text("Scanner / Convertir un bilan PDF") },
+                                        supportingContent = { Text("Extraire des transactions depuis un PDF") },
+                                        leadingContent = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
+                                        modifier = Modifier.clickable { showPdfConverterDialog = true }
+                                    )
+                                }
+
                                 Spacer(modifier = Modifier.height(16.dp))
-                                Text("Sauvegarde & Restauration", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                                
-                                
+                                Text(
+                                    "Sauvegarde & Restauration",
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                                 ListItem(
-                                    headlineContent = { Text("Synchronisation Auto (10 min)") },
+                                    headlineContent = { Text("Synchronisation Cloud Automatique") },
+                                    supportingContent = { Text("Activer la synchronisation temps réel avec Gmail") },
                                     leadingContent = { Icon(Icons.Default.History, contentDescription = null) },
                                     trailingContent = {
                                         Switch(checked = autoSync, onCheckedChange = { viewModel.setAutoSync(it) })
                                     },
                                     modifier = Modifier.clickable { viewModel.setAutoSync(!autoSync) }
                                 )
-
                                 ListItem(
                                     headlineContent = { Text("Exporter Sauvegarde (JSON)") },
                                     supportingContent = { Text("Exporter toutes les transactions, dossiers et données") },
@@ -702,19 +978,19 @@ fun DashboardScreen(
                                         try {
                                             exportLauncher.launch("lamemcash_backup_${System.currentTimeMillis()}.json")
                                         } catch (e: Exception) {
-                                            android.widget.Toast.makeText(context, "Erreur", android.widget.Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Erreur", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 )
                                 ListItem(
                                     headlineContent = { Text("Sélectionner Fichier JSON (Restaurer)") },
-                                    supportingContent = { Text("Importer un fichier JSON pour restaurer toutes les données") },
+                                    supportingContent = { Text("Importer un fichier JSON dans votre compte cloud") },
                                     leadingContent = { Icon(Icons.Rounded.ArrowDownward, contentDescription = null) },
                                     modifier = Modifier.clickable {
                                         try {
                                             importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                                         } catch (e: Exception) {
-                                            android.widget.Toast.makeText(context, "Erreur", android.widget.Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "Erreur", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 )
@@ -723,7 +999,7 @@ fun DashboardScreen(
                     }
                 }
             }
-    }
+        }
     }
 }
 
@@ -762,15 +1038,33 @@ fun BalanceCard(balance: Double, cashIn: Double, cashOut: Double, currency: Stri
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                CashStat(label = "Cash IN", amount = cashIn, color = ActionEmeraldGreen, icon = Icons.Rounded.ArrowUpward, currency = currency)
-                CashStat(label = "Cash OUT", amount = cashOut, color = ActionCoralRed, icon = Icons.Rounded.ArrowDownward, currency = currency)
+                CashStat(
+                    label = "Cash IN",
+                    amount = cashIn,
+                    color = ActionEmeraldGreen,
+                    icon = Icons.Rounded.ArrowUpward,
+                    currency = currency
+                )
+                CashStat(
+                    label = "Cash OUT",
+                    amount = cashOut,
+                    color = ActionCoralRed,
+                    icon = Icons.Rounded.ArrowDownward,
+                    currency = currency
+                )
             }
         }
     }
 }
 
 @Composable
-fun CashStat(label: String, amount: Double, color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector, currency: String) {
+fun CashStat(
+    label: String,
+    amount: Double,
+    color: Color,
+    icon: ImageVector,
+    currency: String
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -797,13 +1091,15 @@ fun CashStat(label: String, amount: Double, color: Color, icon: androidx.compose
 
 @Composable
 fun TransactionItem(transaction: Transaction, onClick: () -> Unit, onDelete: () -> Unit) {
-    val isCashIn = transaction.type == TransactionType.CASH_IN
+    val isCashIn = transaction.transactionType == TransactionType.CASH_IN
     val color = if (isCashIn) ActionEmeraldGreen else ActionCoralRed
     val icon = if (isCashIn) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward
     val sign = if (isCashIn) "+" else "-"
 
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
@@ -841,9 +1137,18 @@ fun TransactionItem(transaction: Transaction, onClick: () -> Unit, onDelete: () 
                 }
                 if (transaction.photoUris.isNotBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
-                        Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            Icons.Default.Image,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Photo jointe", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "Photo jointe",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -856,13 +1161,18 @@ fun TransactionItem(transaction: Transaction, onClick: () -> Unit, onDelete: () 
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "$sign${formatCurrency(transaction.amount)} ${transaction.currency.symbol}",
+                    text = "$sign${formatCurrency(transaction.amount)} ${transaction.currencyType.symbol}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = color
                 )
-                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Delete, contentDescription = "Supprimer", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Supprimer",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -870,7 +1180,7 @@ fun TransactionItem(transaction: Transaction, onClick: () -> Unit, onDelete: () 
 }
 
 fun formatCurrency(amount: Double): String {
-    val format = java.text.DecimalFormat("#,##0.00")
+    val format = DecimalFormat("#,##0.00")
     return format.format(amount)
 }
 

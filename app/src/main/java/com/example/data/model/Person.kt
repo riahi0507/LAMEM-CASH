@@ -1,11 +1,17 @@
 package com.example.data.model
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.annotation.Keep
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.ServerTimestamp
 
-@Entity(tableName = "persons")
+@Keep
+@IgnoreExtraProperties
 data class Person(
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val name: String,
-    val photoUri: String = ""
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val name: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 )

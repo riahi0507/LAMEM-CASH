@@ -1,14 +1,21 @@
 package com.example.data.model
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.annotation.Keep
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.ServerTimestamp
 
-@Entity(tableName = "folders")
+@Keep
+@IgnoreExtraProperties
 data class Folder(
-    @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val name: String,
-    val personId: Int = 0,
-    val startDateMillis: Long,
-    val endDateMillis: Long,
-    val isSettled: Boolean = false
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val name: String = "",
+    val personId: String = "",
+    val startDateMillis: Long = 0L,
+    val endDateMillis: Long = 0L,
+    val settled: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 )

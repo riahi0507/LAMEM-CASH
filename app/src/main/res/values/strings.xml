@@ -1,3 +1,23 @@
 <resources>
     <string name="app_name">LAMEM Cash</string>
+    <string name="auth_subtitle">Connectez votre compte Gmail pour sauvegarder et restaurer automatiquement vos données de caisse.</string>
+    <string name="auth_benefit_cloud_title">Sauvegarde automatique</string>
+    <string name="auth_benefit_cloud_desc">Personnes, dossiers, transactions et catégories sont synchronisés en temps réel.</string>
+    <string name="auth_benefit_restore_title">Restauration après réinstallation</string>
+    <string name="auth_benefit_restore_desc">Reconnectez le même compte Google sur n\'importe quel appareil pour tout retrouver.</string>
+    <string name="auth_benefit_private_title">Espace privé et sécurisé</string>
+    <string name="auth_benefit_private_desc">Seul votre compte Google connecté peut lire ou modifier vos données.</string>
+    <string name="auth_continue_with_google">Continuer avec Google</string>
+    <string name="auth_checking_session">Vérification du compte…</string>
+    <string name="auth_signing_in">Connexion en cours…</string>
+    <string name="auth_cancelled_message">Connexion annulée. Sélectionnez un compte Google pour continuer.</string>
+    <string name="auth_footer_note">Les pièces jointes photo restent locales à l\'appareil ; exportez en PDF pour les archiver.</string>
+    <string name="account_section_title">Compte Google (Cloud)</string>
+    <string name="account_synced_status">Synchronisé automatiquement avec Firestore</string>
+    <string name="account_sign_out">Se déconnecter</string>
+    <string name="account_sign_out_confirm_title">Déconnexion</string>
+    <string name="account_sign_out_confirm_message">Vos données restent sauvegardées dans ce compte Google. Voulez-vous vous déconnecter ?</string>
+    <string name="cancel">Annuler</string>
+    <string name="confirm">Confirmer</string>
+    <string name="sync_error_prefix">Erreur de synchronisation : </string>
 </resources>
